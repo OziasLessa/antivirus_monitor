@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 import tomllib
 import pytest
 
@@ -1720,3 +1720,41 @@ def test_escrever_quadro_cli_arquivo_lote_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_cli_report_writer")
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_resumo_relatorio_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_summary import formatar_resumo_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    rel_vazio = tmp_path / "rel_vazio.txt"
+    rel_vazio.write_text("", encoding="utf-8")
+    assert formatar_resumo_relatorio_cli_arquivo_lote(rel_vazio) == f"relatorio={rel_vazio} linhas=0"
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    saida_vazio = tmp_path / "relatorios" / "vazio.txt"
+    escrever_quadro_cli_arquivo_lote(saida_vazio, [str(vazio)])
+    assert formatar_resumo_relatorio_cli_arquivo_lote(saida_vazio) == f"relatorio={saida_vazio} linhas=3"
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    assert formatar_resumo_relatorio_cli_arquivo_lote(saida_ok) == f"relatorio={saida_ok} linhas=4"
+    try:
+        formatar_resumo_relatorio_cli_arquivo_lote(tmp_path / "nao_existe.txt")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_summary")
+
