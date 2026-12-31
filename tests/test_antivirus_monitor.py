@@ -32,3 +32,10 @@ def test_conftest_compila_sem_warnings():
         warnings.simplefilter("always")
         py_compile.compile(str(conftest_path), doraise=True)
     assert not caught
+
+@pytest.mark.sem_warnings_inesperados
+def test_pyproject_define_marcador_sem_warnings_inesperados():
+    import tomllib
+    dados = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    marcadores = dados["tool"]["pytest"]["ini_options"]["markers"]
+    assert any("sem_warnings_inesperados" in m for m in marcadores)
