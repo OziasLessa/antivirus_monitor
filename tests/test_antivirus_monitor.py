@@ -143,3 +143,27 @@ def test_serializar_relatorio_gera_json_e_valida_alvo():
         pass
     else:
         raise AssertionError("Esperava ValueError para alvo vazio na serializacao")
+
+@pytest.mark.sem_warnings_inesperados
+def test_agregar_relatorios_consolida_e_detecta_falha():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.aggregator import agregar_relatorios
+    from antivirus_monitor.report import validar_relatorio
+    estado = {"alvo": "antivirus_monitor", "guarda_ativa": True, "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor"}
+    r1 = validar_relatorio(estado, [{"severidade": "info", "mensagem": "ok"}])
+    r2 = validar_relatorio(estado, [{"severidade": "aviso", "mensagem": "atencao"}])
+    res_ok = agregar_relatorios([r1, r2])
+    assert res_ok.valido is True
+    assert res_ok.total_relatorios == 2
+    assert res_ok.total_ocorrencias == 2
+    assert res_ok.contagem_severidade == {"info": 1, "aviso": 1, "critico": 0}
+    r3 = validar_relatorio(estado, [{"severidade": "critico", "mensagem": "falha"}])
+    res_falha = agregar_relatorios([r1, r3])
+    assert res_falha.valido is False
+    assert res_falha.contagem_severidade["critico"] == 1
+    res_vazio = agregar_relatorios([])
+    assert res_vazio.valido is True
+    assert res_vazio.total_relatorios == 0
