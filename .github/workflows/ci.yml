@@ -21,7 +21,10 @@ jobs:
           python - <<'EOF'
           import tomllib
           from pathlib import Path
-          data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          raw = Path("pyproject.toml").read_bytes()
+          print("HEAD_REPR:", repr(raw[:120]))
+          text = raw.decode("utf-8-sig")
+          data = tomllib.loads(text)
           markers = data.get("tool", {}).get("pytest", {}).get("ini_options", {}).get("markers", [])
           joined = "\n".join(str(m) for m in markers)
           assert "sem_warnings_inesperados" in joined
