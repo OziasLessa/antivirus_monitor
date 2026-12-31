@@ -236,3 +236,41 @@ def test_executar_pipeline_json_resumo_json_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no pipeline")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_lote_json_resumo_json_vazio_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch import executar_lote_json
+    payload_a = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    payload_b = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "aviso", "mensagem": "atencao"}],
+    })
+    resumos = executar_lote_json([payload_a, payload_b], formato="resumo")
+    assert len(resumos) == 2
+    assert resumos[0] == "[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0"
+    assert resumos[1] == "[APROVADO] alvo=antivirus_monitor | total=1 | info=0 aviso=1 critico=0"
+    jsons = executar_lote_json([payload_a], formato="json")
+    assert json.loads(jsons[0])["valido"] is True
+    assert executar_lote_json([], formato="resumo") == []
+    try:
+        executar_lote_json([payload_a, "[]"], formato="resumo")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no lote")
