@@ -167,3 +167,25 @@ def test_agregar_relatorios_consolida_e_detecta_falha():
     res_vazio = agregar_relatorios([])
     assert res_vazio.valido is True
     assert res_vazio.total_relatorios == 0
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_cli_resumo_json_e_formato_invalido():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.cli import executar_cli
+    estado = {"alvo": "antivirus_monitor", "guarda_ativa": True, "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor"}
+    ocorrencias = [{"severidade": "info", "mensagem": "ok"}]
+    resumo = executar_cli(estado, ocorrencias, formato="resumo")
+    assert resumo == "[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0"
+    payload = json.loads(executar_cli(estado, ocorrencias, formato="json"))
+    assert payload["valido"] is True
+    assert payload["total_ocorrencias"] == 1
+    try:
+        executar_cli(estado, ocorrencias, formato="xml")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para formato invalido na CLI")
