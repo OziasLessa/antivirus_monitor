@@ -66,3 +66,25 @@ def test_resumir_estado_normaliza_e_valida():
         pass
     else:
         raise AssertionError("Esperava ValueError para alvo vazio")
+
+@pytest.mark.sem_warnings_inesperados
+def test_validar_relatorio_normaliza_e_rejeita_invalidos():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.report import validar_relatorio
+    estado = {"alvo": " antivirus_monitor ", "guarda_ativa": True, "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor"}
+    rel = validar_relatorio(estado, [{"severidade": "info", "mensagem": "ok"}, {"severidade": "aviso", "mensagem": "atencao"}])
+    assert rel.valido is True
+    assert rel.total_ocorrencias == 2
+    assert rel.contagem_severidade == {"info": 1, "aviso": 1, "critico": 0}
+    assert rel.estado["alvo"] == "antivirus_monitor"
+    rel_crit = validar_relatorio(estado, [{"severidade": "critico", "mensagem": "falha"}])
+    assert rel_crit.valido is False
+    try:
+        validar_relatorio(estado, [{"severidade": "alta", "mensagem": "x"}])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para severidade invalida")
