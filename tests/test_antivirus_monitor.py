@@ -1343,3 +1343,137 @@ def test_executar_modulo_principal_stream_saida_json_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no __main__")
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_resumo_cli_arquivo_lote_saida_json_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_summary import formatar_resumo_cli_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    resumo_vazio = formatar_resumo_cli_arquivo_lote([str(vazio)])
+    assert resumo_vazio == (
+        f"status=1 | arquivo={vazio} codigo=1 aprovado=False destino_json=nenhum "
+        "resumo=(lote total=0 aprovados=0 nao_aprovados=0)"
+    )
+    destino_vazio = tmp_path / "summary" / "vazio.json"
+    resumo_gravado = formatar_resumo_cli_arquivo_lote(
+        [str(vazio), "--saida-json", str(destino_vazio)]
+    )
+    assert resumo_gravado.startswith("status=1 | ")
+    assert f"destino_json={destino_vazio}" in resumo_gravado
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    resumo_ok = formatar_resumo_cli_arquivo_lote([str(arq_ok)])
+    assert resumo_ok.startswith("status=0 | ")
+    assert "codigo=0 aprovado=True destino_json=nenhum" in resumo_ok
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "summary" / "critico.json"
+    resumo_critico = formatar_resumo_cli_arquivo_lote(
+        [str(arq_critico), "--saida-json", str(destino_critico)]
+    )
+    assert resumo_critico.startswith("status=1 | ")
+    assert "codigo=1 aprovado=False" in resumo_critico
+    assert f"destino_json={destino_critico}" in resumo_critico
+    try:
+        formatar_resumo_cli_arquivo_lote([str(tmp_path / "nao_existe.jsonl")])
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_summary")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        formatar_resumo_cli_arquivo_lote([str(arq_invalido)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_cli_summary")
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_resumo_cli_arquivo_lote_saida_json_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_summary import formatar_resumo_cli_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    resumo_vazio = formatar_resumo_cli_arquivo_lote([str(vazio)])
+    assert resumo_vazio == (
+        f"status=1 | arquivo={vazio} codigo=1 aprovado=False destino_json=nenhum "
+        "resumo=(lote total=0 aprovados=0 nao_aprovados=0)"
+    )
+    destino_vazio = tmp_path / "summary" / "vazio.json"
+    resumo_gravado = formatar_resumo_cli_arquivo_lote(
+        [str(vazio), "--saida-json", str(destino_vazio)]
+    )
+    assert resumo_gravado.startswith("status=1 | ")
+    assert f"destino_json={destino_vazio}" in resumo_gravado
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    resumo_ok = formatar_resumo_cli_arquivo_lote([str(arq_ok)])
+    assert resumo_ok.startswith("status=0 | ")
+    assert "codigo=0 aprovado=True destino_json=nenhum" in resumo_ok
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "summary" / "critico.json"
+    resumo_critico = formatar_resumo_cli_arquivo_lote(
+        [str(arq_critico), "--saida-json", str(destino_critico)]
+    )
+    assert resumo_critico.startswith("status=1 | ")
+    assert "codigo=1 aprovado=False" in resumo_critico
+    assert f"destino_json={destino_critico}" in resumo_critico
+    try:
+        formatar_resumo_cli_arquivo_lote([str(tmp_path / "nao_existe.jsonl")])
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_summary")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        formatar_resumo_cli_arquivo_lote([str(arq_invalido)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_cli_summary")
