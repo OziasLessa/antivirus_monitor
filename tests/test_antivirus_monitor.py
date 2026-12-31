@@ -1583,3 +1583,73 @@ def test_formatar_rodape_cli_arquivo_lote():
     assert formatar_rodape_cli_arquivo_lote(1) == "fim_execucao codigo=1"
     assert formatar_rodape_cli_arquivo_lote(True) == "fim_execucao codigo=1"
     assert isinstance(formatar_rodape_cli_arquivo_lote(0), str)
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_quadro_cli_arquivo_lote_saida_json_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_frame import formatar_quadro_cli_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    quadro_vazio = formatar_quadro_cli_arquivo_lote([str(vazio)])
+    linhas_vazio = quadro_vazio.splitlines()
+    assert linhas_vazio[0] == "alvo=antivirus_monitor versao=antivirus-batch-file/0.1.0"
+    assert linhas_vazio[1] == (
+        f"status=1 | arquivo={vazio} codigo=1 aprovado=False destino_json=nenhum "
+        "resumo=(lote total=0 aprovados=0 nao_aprovados=0)"
+    )
+    assert linhas_vazio[2] == "fim_execucao codigo=1"
+    destino_vazio = tmp_path / "frame" / "vazio.json"
+    quadro_gravado = formatar_quadro_cli_arquivo_lote(
+        [str(vazio), "--saida-json", str(destino_vazio)]
+    )
+    assert f"destino_json={destino_vazio}" in quadro_gravado
+    assert quadro_gravado.endswith("\nfim_execucao codigo=1")
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    quadro_ok = formatar_quadro_cli_arquivo_lote([str(arq_ok)])
+    assert "codigo=0 aprovado=True destino_json=nenhum" in quadro_ok
+    assert quadro_ok.endswith("\nfim_execucao codigo=0")
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "frame" / "critico.json"
+    quadro_critico = formatar_quadro_cli_arquivo_lote(
+        [str(arq_critico), "--saida-json", str(destino_critico)]
+    )
+    assert "codigo=1 aprovado=False" in quadro_critico
+    assert f"destino_json={destino_critico}" in quadro_critico
+    assert quadro_critico.endswith("\nfim_execucao codigo=1")
+    try:
+        formatar_quadro_cli_arquivo_lote([str(tmp_path / "nao_existe.jsonl")])
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_frame")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        formatar_quadro_cli_arquivo_lote([str(arq_invalido)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_cli_report_frame")
