@@ -364,3 +364,38 @@ def test_exportar_lote_texto_vazio_valido_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no batch_export")
+
+@pytest.mark.sem_warnings_inesperados
+def test_indexar_lote_vazio_valido_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_index import indexar_lote
+    vazio = indexar_lote([])
+    assert vazio == {
+        "resumo": {"total": 0, "aprovados": 0, "nao_aprovados": 0},
+        "relatorio": "lote total=0 aprovados=0 nao_aprovados=0",
+        "quantidade_linhas": 0,
+    }
+    payload = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    saida = indexar_lote([payload])
+    assert saida == {
+        "resumo": {"total": 1, "aprovados": 1, "nao_aprovados": 0},
+        "relatorio": "lote total=1 aprovados=1 nao_aprovados=0",
+        "quantidade_linhas": 1,
+    }
+    try:
+        indexar_lote([payload, "[]"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no batch_index")
