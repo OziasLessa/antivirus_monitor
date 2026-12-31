@@ -440,3 +440,37 @@ def test_avaliar_lote_vazio_aprovado_reprovado_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no batch_gate")
+
+@pytest.mark.sem_warnings_inesperados
+def test_codigo_saida_lote_vazio_aprovado_reprovado_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_exit import codigo_saida_lote
+    assert codigo_saida_lote([]) == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    assert codigo_saida_lote([payload_ok]) == 0
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    assert codigo_saida_lote([payload_ok, payload_critico]) == 1
+    try:
+        codigo_saida_lote([payload_ok, "[]"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no batch_exit")
