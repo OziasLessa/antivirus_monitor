@@ -274,3 +274,18 @@ def test_executar_lote_json_resumo_json_vazio_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no lote")
+
+@pytest.mark.sem_warnings_inesperados
+def test_resumir_lote_misto_e_vazio():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_summary import resumir_lote
+    assert resumir_lote([]) == {"total": 0, "aprovados": 0, "nao_aprovados": 0}
+    resultados = [
+        "[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0",
+        "[REPROVADO] alvo=antivirus_monitor | total=1 | info=0 aviso=0 critico=1",
+        "[APROVADO] alvo=antivirus_monitor | total=2 | info=2 aviso=0 critico=0",
+    ]
+    assert resumir_lote(resultados) == {"total": 3, "aprovados": 2, "nao_aprovados": 1}
