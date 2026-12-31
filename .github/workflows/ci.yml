@@ -17,7 +17,7 @@ jobs:
       - name: Instalar pytest
         run: python -m pip install --upgrade pip pytest
       - name: Validar marcador sem_warnings_inesperados
-        run: python -c "import tomllib, pathlib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); m='\\n'.join(d['tool']['pytest']['ini_options']['markers']); assert 'sem_warnings_inesperados' in m"
+        run: python -c "import tomllib, pathlib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); m=' '.join(d['tool']['pytest']['ini_options']['markers']); assert 'sem_warnings_inesperados' in m"
       - name: Suite antivirus_monitor
         run: python -m pytest tests/test_antivirus_monitor.py -ra --strict-markers --strict-config
       - name: Restante da suite
