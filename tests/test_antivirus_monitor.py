@@ -2606,3 +2606,66 @@ def test_resumir_lote_json_relatorio_cli_arquivo_lote_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError")
+
+@pytest.mark.sem_warnings_inesperados
+def test_avaliar_lote_json_relatorio_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_json import serializar_saida_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_json_batch_exit import avaliar_lote_json_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    assert avaliar_lote_json_relatorio_cli_arquivo_lote([]) == (0, [])
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    json_ok = tmp_path / "diagnosticos" / "ok.json"
+    serializar_saida_relatorio_cli_arquivo_lote(saida_ok, json_ok)
+    codigo_ok, resumos_ok = avaliar_lote_json_relatorio_cli_arquivo_lote([json_ok])
+    assert codigo_ok == 0
+    assert resumos_ok == [
+        f"ok=True codigo=0 relatorio={saida_ok} linhas=4 cabecalho=True rodape=True valido=True",
+    ]
+    rel_truncado = tmp_path / "truncado.txt"
+    rel_truncado.write_text("alvo=antivirus_monitor\nstatus=1\n", encoding="utf-8")
+    json_truncado = tmp_path / "diagnosticos" / "truncado.json"
+    serializar_saida_relatorio_cli_arquivo_lote(rel_truncado, json_truncado)
+    codigo_misto, resumos_misto = avaliar_lote_json_relatorio_cli_arquivo_lote([json_ok, json_truncado])
+    assert codigo_misto == 1
+    assert resumos_misto == [
+        f"ok=True codigo=0 relatorio={saida_ok} linhas=4 cabecalho=True rodape=True valido=True",
+        f"ok=False codigo=1 relatorio={rel_truncado} linhas=2 cabecalho=True rodape=False valido=False",
+    ]
+    try:
+        avaliar_lote_json_relatorio_cli_arquivo_lote([json_ok, tmp_path / "nao_existe.json"])
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError")
+    arq_sem_chave = tmp_path / "sem_chave.json"
+    arq_sem_chave.write_text("{\"ok\": true, \"codigo\": 0}", encoding="utf-8")
+    try:
+        avaliar_lote_json_relatorio_cli_arquivo_lote([arq_sem_chave])
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("Esperava KeyError")
+    arq_tipo_errado = tmp_path / "tipo_errado.json"
+    arq_tipo_errado.write_text("{\"ok\": true, \"codigo\": true, \"linha\": \"x\"}", encoding="utf-8")
+    try:
+        avaliar_lote_json_relatorio_cli_arquivo_lote([arq_tipo_errado])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError")
