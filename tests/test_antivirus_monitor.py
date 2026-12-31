@@ -1193,3 +1193,78 @@ def test_executar_cli_arquivo_lote_sem_e_com_saida_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_cli_entry")
+
+@pytest.mark.sem_warnings_inesperados
+def test_main_arquivo_lote_stream_saida_json_e_erros(tmp_path):
+    import io
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_main import main_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    buf_vazio = io.StringIO()
+    codigo_vazio = main_arquivo_lote([str(vazio)], stream=buf_vazio)
+    assert codigo_vazio == 1
+    assert buf_vazio.getvalue().strip() == (
+        f"arquivo={vazio} codigo=1 aprovado=False destino_json=nenhum "
+        "resumo=(lote total=0 aprovados=0 nao_aprovados=0)"
+    )
+    destino_vazio = tmp_path / "main" / "vazio.json"
+    buf_gravado = io.StringIO()
+    codigo_gravado = main_arquivo_lote(
+        [str(vazio), "--saida-json", str(destino_vazio)],
+        stream=buf_gravado,
+    )
+    assert codigo_gravado == 1
+    assert f"destino_json={destino_vazio}" in buf_gravado.getvalue()
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    buf_ok = io.StringIO()
+    codigo_ok = main_arquivo_lote([str(arq_ok)], stream=buf_ok)
+    assert codigo_ok == 0
+    assert "codigo=0 aprovado=True destino_json=nenhum" in buf_ok.getvalue()
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "main" / "critico.json"
+    buf_critico = io.StringIO()
+    codigo_critico = main_arquivo_lote(
+        [str(arq_critico), "--saida-json", str(destino_critico)],
+        stream=buf_critico,
+    )
+    assert codigo_critico == 1
+    assert "codigo=1 aprovado=False" in buf_critico.getvalue()
+    assert f"destino_json={destino_critico}" in buf_critico.getvalue()
+    try:
+        main_arquivo_lote([str(tmp_path / "nao_existe.jsonl")], stream=io.StringIO())
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_main")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        main_arquivo_lote([str(arq_invalido)], stream=io.StringIO())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_main")
