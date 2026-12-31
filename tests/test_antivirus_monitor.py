@@ -16,3 +16,9 @@ def test_pyproject_sem_bom_e_com_marcador():
 @pytest.mark.sem_warnings_inesperados
 def test_conftest_existe():
     assert (ROOT / "tests" / "conftest.py").is_file()
+
+@pytest.mark.sem_warnings_inesperados
+def test_conftest_define_fixture_isolar_warnings_e_gc():
+    conteudo = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
+    assert "def _isolar_warnings_e_gc" in conteudo
+    assert "autouse=True" in conteudo
