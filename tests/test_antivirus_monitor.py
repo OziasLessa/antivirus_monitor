@@ -583,3 +583,55 @@ def test_ler_lote_de_arquivo_vazio_linhas_e_erro(tmp_path):
         pass
     else:
         raise AssertionError("Esperava FileNotFoundError para ficheiro inexistente")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_lote_de_arquivo_vazio_aprovado_reprovado_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_runner import executar_lote_de_arquivo
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    assert executar_lote_de_arquivo(vazio) == {
+        "saida_texto": "lote total=0 aprovados=0 nao_aprovados=0",
+        "codigo_saida": 1,
+    }
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    res_ok = executar_lote_de_arquivo(arq_ok)
+    assert res_ok["codigo_saida"] == 0
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    assert executar_lote_de_arquivo(arq_critico)["codigo_saida"] == 1
+    try:
+        executar_lote_de_arquivo(tmp_path / "nao_existe.jsonl")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_runner")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        executar_lote_de_arquivo(arq_invalido)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_runner")
