@@ -22,3 +22,13 @@ def test_conftest_define_fixture_isolar_warnings_e_gc():
     conteudo = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
     assert "def _isolar_warnings_e_gc" in conteudo
     assert "autouse=True" in conteudo
+
+@pytest.mark.sem_warnings_inesperados
+def test_conftest_compila_sem_warnings():
+    import py_compile
+    import warnings
+    conftest_path = ROOT / "tests" / "conftest.py"
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        py_compile.compile(str(conftest_path), doraise=True)
+    assert not caught
