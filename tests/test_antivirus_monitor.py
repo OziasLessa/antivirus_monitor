@@ -304,3 +304,34 @@ def test_formatar_resumo_lote_misto_e_vazio():
         "[APROVADO] alvo=antivirus_monitor | total=2 | info=2 aviso=0 critico=0",
     ]
     assert formatar_resumo_lote(resultados) == "lote total=3 aprovados=2 nao_aprovados=1"
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_lote_com_relatorio_vazio_valido_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_pipeline import executar_lote_com_relatorio
+    vazio = executar_lote_com_relatorio([])
+    assert vazio == {
+        "resultados": [],
+        "relatorio": "lote total=0 aprovados=0 nao_aprovados=0",
+    }
+    payload = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    saida = executar_lote_com_relatorio([payload])
+    assert saida["resultados"] == ["[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0"]
+    assert saida["relatorio"] == "lote total=1 aprovados=1 nao_aprovados=0"
+    try:
+        executar_lote_com_relatorio([payload, "[]"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no batch_pipeline")
