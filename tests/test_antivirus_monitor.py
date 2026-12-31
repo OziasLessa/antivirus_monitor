@@ -935,3 +935,69 @@ def test_gravar_resultado_arquivo_lote_vazio_aprovado_reprovado_e_erros(tmp_path
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_writer")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_comando_arquivo_lote_sem_e_com_saida_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_command import executar_comando_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    res_sem_saida = executar_comando_arquivo_lote(vazio)
+    assert res_sem_saida == {
+        "origem": str(vazio),
+        "codigo_saida": 1,
+        "aprovado": False,
+        "saida_texto": "lote total=0 aprovados=0 nao_aprovados=0",
+        "destino_json": None,
+    }
+    destino_vazio = tmp_path / "cmd" / "vazio.json"
+    res_com_saida = executar_comando_arquivo_lote(vazio, destino_vazio)
+    assert res_com_saida["destino_json"] == str(destino_vazio)
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    res_ok = executar_comando_arquivo_lote(arq_ok)
+    assert res_ok["codigo_saida"] == 0
+    assert res_ok["aprovado"] is True
+    assert res_ok["destino_json"] is None
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "cmd" / "critico.json"
+    res_critico = executar_comando_arquivo_lote(arq_critico, destino_critico)
+    assert res_critico["codigo_saida"] == 1
+    assert res_critico["aprovado"] is False
+    assert res_critico["destino_json"] == str(destino_critico)
+    try:
+        executar_comando_arquivo_lote(tmp_path / "nao_existe.jsonl")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_command")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        executar_comando_arquivo_lote(arq_invalido)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_command")
