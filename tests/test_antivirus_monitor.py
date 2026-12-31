@@ -1936,3 +1936,51 @@ def test_executar_diagnostico_relatorio_cli_arquivo_lote_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_run")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_e_formar_saida_relatorio_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_exit import executar_e_formar_saida_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    esperado = f"relatorio={saida_ok} linhas=4 cabecalho=True rodape=True valido=True"
+    assert executar_e_formar_saida_relatorio_cli_arquivo_lote(saida_ok) == {
+        "codigo": 0,
+        "linha": esperado,
+        "ok": True,
+    }
+    destino = tmp_path / "diagnosticos" / "sub" / "ok.exit"
+    assert executar_e_formar_saida_relatorio_cli_arquivo_lote(saida_ok, destino) == {
+        "codigo": 0,
+        "linha": esperado,
+        "ok": True,
+    }
+    assert destino.read_text(encoding="utf-8") == esperado + "\n"
+    rel_truncado = tmp_path / "truncado.txt"
+    rel_truncado.write_text("alvo=antivirus_monitor\nstatus=1\n", encoding="utf-8")
+    assert executar_e_formar_saida_relatorio_cli_arquivo_lote(rel_truncado) == {
+        "codigo": 1,
+        "linha": f"relatorio={rel_truncado} linhas=2 cabecalho=True rodape=False valido=False",
+        "ok": False,
+    }
+    try:
+        executar_e_formar_saida_relatorio_cli_arquivo_lote(tmp_path / "nao_existe.txt")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_exit")
