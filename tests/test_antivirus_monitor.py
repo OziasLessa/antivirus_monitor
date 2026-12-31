@@ -114,3 +114,32 @@ def test_formatar_resumo_relatorio_e_rejeita_alvo_vazio():
         pass
     else:
         raise AssertionError("Esperava ValueError para alvo vazio no resumo")
+
+@pytest.mark.sem_warnings_inesperados
+def test_serializar_relatorio_gera_json_e_valida_alvo():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.export import serializar_relatorio
+    from antivirus_monitor.report import validar_relatorio
+    estado = {"alvo": "antivirus_monitor", "guarda_ativa": True, "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor"}
+    rel = validar_relatorio(estado, [{"severidade": "aviso", "mensagem": "atencao"}])
+    payload = json.loads(serializar_relatorio(rel))
+    assert payload["valido"] is True
+    assert payload["total_ocorrencias"] == 1
+    assert payload["contagem_severidade"] == {"info": 0, "aviso": 1, "critico": 0}
+    assert payload["resumo"] == "[APROVADO] alvo=antivirus_monitor | total=1 | info=0 aviso=1 critico=0"
+    rel_invalido = type(rel)(
+        valido=rel.valido,
+        total_ocorrencias=rel.total_ocorrencias,
+        contagem_severidade=rel.contagem_severidade,
+        estado={"alvo": ""},
+    )
+    try:
+        serializar_relatorio(rel_invalido)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para alvo vazio na serializacao")
