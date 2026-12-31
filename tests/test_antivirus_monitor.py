@@ -1758,3 +1758,56 @@ def test_formatar_resumo_relatorio_cli_arquivo_lote_e_erros(tmp_path):
     else:
         raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_summary")
 
+
+@pytest.mark.sem_warnings_inesperados
+def test_verificar_relatorio_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_verify import verificar_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    rel_vazio = tmp_path / "rel_vazio.txt"
+    rel_vazio.write_text("", encoding="utf-8")
+    res_vazio = verificar_relatorio_cli_arquivo_lote(rel_vazio)
+    assert res_vazio["linhas"] == 0
+    assert res_vazio["tem_cabecalho"] is False
+    assert res_vazio["tem_rodape"] is False
+    assert res_vazio["valido"] is False
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    saida_vazio = tmp_path / "relatorios" / "vazio.txt"
+    escrever_quadro_cli_arquivo_lote(saida_vazio, [str(vazio)])
+    res_lote_vazio = verificar_relatorio_cli_arquivo_lote(saida_vazio)
+    assert res_lote_vazio["linhas"] == 3
+    assert res_lote_vazio["tem_cabecalho"] is True
+    assert res_lote_vazio["tem_rodape"] is True
+    assert res_lote_vazio["valido"] is True
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    res_ok = verificar_relatorio_cli_arquivo_lote(saida_ok)
+    assert res_ok["linhas"] == 4
+    assert res_ok["valido"] is True
+    rel_truncado = tmp_path / "truncado.txt"
+    rel_truncado.write_text("alvo=antivirus_monitor\nstatus=1\n", encoding="utf-8")
+    res_truncado = verificar_relatorio_cli_arquivo_lote(rel_truncado)
+    assert res_truncado["tem_cabecalho"] is True
+    assert res_truncado["tem_rodape"] is False
+    assert res_truncado["valido"] is False
+    try:
+        verificar_relatorio_cli_arquivo_lote(tmp_path / "nao_existe.txt")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_verify")
