@@ -1061,3 +1061,67 @@ def test_formatar_comando_arquivo_lote_texto_sem_e_com_saida_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_command_report")
+
+@pytest.mark.sem_warnings_inesperados
+def test_resolver_saida_comando_arquivo_lote_sem_e_com_saida_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_command_exit import resolver_saida_comando_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    codigo_vazio, texto_vazio = resolver_saida_comando_arquivo_lote(vazio)
+    assert codigo_vazio == 1
+    assert texto_vazio == (
+        f"arquivo={vazio} codigo=1 aprovado=False destino_json=nenhum "
+        "resumo=(lote total=0 aprovados=0 nao_aprovados=0)"
+    )
+    destino_vazio = tmp_path / "exit" / "vazio.json"
+    codigo_gravado, texto_gravado = resolver_saida_comando_arquivo_lote(vazio, destino_vazio)
+    assert codigo_gravado == 1
+    assert f"destino_json={destino_vazio}" in texto_gravado
+    assert json.loads(destino_vazio.read_text(encoding="utf-8"))["codigo_saida"] == 1
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    codigo_ok, texto_ok = resolver_saida_comando_arquivo_lote(arq_ok)
+    assert codigo_ok == 0
+    assert "codigo=0 aprovado=True destino_json=nenhum" in texto_ok
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    destino_critico = tmp_path / "exit" / "critico.json"
+    codigo_critico, texto_critico = resolver_saida_comando_arquivo_lote(arq_critico, destino_critico)
+    assert codigo_critico == 1
+    assert "codigo=1 aprovado=False" in texto_critico
+    assert f"destino_json={destino_critico}" in texto_critico
+    try:
+        resolver_saida_comando_arquivo_lote(tmp_path / "nao_existe.jsonl")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_command_exit")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        resolver_saida_comando_arquivo_lote(arq_invalido)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_command_exit")
