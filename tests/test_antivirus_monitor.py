@@ -399,3 +399,44 @@ def test_indexar_lote_vazio_valido_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no batch_index")
+
+@pytest.mark.sem_warnings_inesperados
+def test_avaliar_lote_vazio_aprovado_reprovado_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_gate import avaliar_lote
+    vazio = avaliar_lote([])
+    assert vazio["aprovado"] is False
+    assert vazio["resumo"] == {"total": 0, "aprovados": 0, "nao_aprovados": 0}
+    assert vazio["relatorio"] == "lote total=0 aprovados=0 nao_aprovados=0"
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    aprovado = avaliar_lote([payload_ok])
+    assert aprovado["aprovado"] is True
+    assert aprovado["resumo"] == {"total": 1, "aprovados": 1, "nao_aprovados": 0}
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    reprovado = avaliar_lote([payload_ok, payload_critico])
+    assert reprovado["aprovado"] is False
+    assert reprovado["resumo"] == {"total": 2, "aprovados": 1, "nao_aprovados": 1}
+    try:
+        avaliar_lote([payload_ok, "[]"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no batch_gate")
