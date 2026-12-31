@@ -562,3 +562,24 @@ def test_executar_argumentos_lote_vazio_aprovado_reprovado_e_erro():
         pass
     else:
         raise AssertionError("Esperava ValueError para payload invalido no batch_entrypoint")
+
+@pytest.mark.sem_warnings_inesperados
+def test_ler_lote_de_arquivo_vazio_linhas_e_erro(tmp_path):
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file import ler_lote_de_arquivo
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n  \n", encoding="utf-8")
+    assert ler_lote_de_arquivo(vazio) == []
+    lote = tmp_path / "lote.jsonl"
+    lote.write_text("{\"a\": 1}\n\n  {\"b\": 2}  \n", encoding="utf-8")
+    assert ler_lote_de_arquivo(lote) == ["{\"a\": 1}", "{\"b\": 2}"]
+    inexistente = tmp_path / "nao_existe.jsonl"
+    try:
+        ler_lote_de_arquivo(inexistente)
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError para ficheiro inexistente")
