@@ -88,3 +88,29 @@ def test_validar_relatorio_normaliza_e_rejeita_invalidos():
         pass
     else:
         raise AssertionError("Esperava ValueError para severidade invalida")
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_resumo_relatorio_e_rejeita_alvo_vazio():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.report import validar_relatorio
+    from antivirus_monitor.summary import formatar_resumo_relatorio
+    estado = {"alvo": "antivirus_monitor", "guarda_ativa": True, "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor"}
+    rel = validar_relatorio(estado, [{"severidade": "info", "mensagem": "ok"}])
+    texto = formatar_resumo_relatorio(rel)
+    assert texto == "[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0"
+    rel_vazio = validar_relatorio({"alvo": "monitor"}, [])
+    rel_vazio = type(rel_vazio)(
+        valido=rel_vazio.valido,
+        total_ocorrencias=rel_vazio.total_ocorrencias,
+        contagem_severidade=rel_vazio.contagem_severidade,
+        estado={"alvo": "   "},
+    )
+    try:
+        formatar_resumo_relatorio(rel_vazio)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para alvo vazio no resumo")
