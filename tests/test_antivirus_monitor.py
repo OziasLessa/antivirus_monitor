@@ -809,3 +809,63 @@ def test_formatar_resultado_arquivo_lote_vazio_aprovado_reprovado_e_erros(tmp_pa
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_export")
+
+@pytest.mark.sem_warnings_inesperados
+def test_serializar_resultado_arquivo_lote_vazio_aprovado_reprovado_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_json import serializar_resultado_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    dados_vazio = json.loads(serializar_resultado_arquivo_lote(vazio))
+    assert dados_vazio == {
+        "origem": str(vazio),
+        "codigo_saida": 1,
+        "aprovado": False,
+        "saida_texto": "lote total=0 aprovados=0 nao_aprovados=0",
+    }
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    dados_ok = json.loads(serializar_resultado_arquivo_lote(arq_ok))
+    assert dados_ok["origem"] == str(arq_ok)
+    assert dados_ok["codigo_saida"] == 0
+    assert dados_ok["aprovado"] is True
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    dados_critico = json.loads(serializar_resultado_arquivo_lote(arq_critico))
+    assert dados_critico["origem"] == str(arq_critico)
+    assert dados_critico["codigo_saida"] == 1
+    assert dados_critico["aprovado"] is False
+    try:
+        serializar_resultado_arquivo_lote(tmp_path / "nao_existe.jsonl")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_json")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        serializar_resultado_arquivo_lote(arq_invalido)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_json")
