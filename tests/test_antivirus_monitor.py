@@ -48,3 +48,21 @@ def test_pyproject_define_addopts_estrito():
     texto = " ".join(addopts) if isinstance(addopts, list) else str(addopts)
     assert "--strict-markers" in texto
     assert "--strict-config" in texto
+
+@pytest.mark.sem_warnings_inesperados
+def test_resumir_estado_normaliza_e_valida():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.status import resumir_estado
+    res = resumir_estado("  antivirus_monitor  ", guarda_ativa=True, caminho_auditoria=r"C:\Users\ozias\auditorias\antivirus_monitor")
+    assert res["alvo"] == "antivirus_monitor"
+    assert res["guarda_ativa"] is True
+    assert res["caminho_auditoria"].endswith(r"auditorias\antivirus_monitor")
+    try:
+        resumir_estado("   ")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para alvo vazio")
