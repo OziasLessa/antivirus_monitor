@@ -39,3 +39,12 @@ def test_pyproject_define_marcador_sem_warnings_inesperados():
     dados = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     marcadores = dados["tool"]["pytest"]["ini_options"]["markers"]
     assert any("sem_warnings_inesperados" in m for m in marcadores)
+
+@pytest.mark.sem_warnings_inesperados
+def test_pyproject_define_addopts_estrito():
+    import tomllib
+    dados = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    addopts = dados["tool"]["pytest"]["ini_options"]["addopts"]
+    texto = " ".join(addopts) if isinstance(addopts, list) else str(addopts)
+    assert "--strict-markers" in texto
+    assert "--strict-config" in texto
