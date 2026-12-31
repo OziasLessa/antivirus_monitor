@@ -208,3 +208,31 @@ def test_carregar_payload_json_valida_e_rejeita_payloads():
             pass
         else:
             raise AssertionError(f"Esperava ValueError para payload invalido: {invalido}")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_pipeline_json_resumo_json_e_erro():
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.pipeline import executar_pipeline_json
+    payload = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    resumo = executar_pipeline_json(payload, formato="resumo")
+    assert resumo == "[APROVADO] alvo=antivirus_monitor | total=1 | info=1 aviso=0 critico=0"
+    parsed = json.loads(executar_pipeline_json(payload, formato="json"))
+    assert parsed["valido"] is True
+    assert parsed["total_ocorrencias"] == 1
+    try:
+        executar_pipeline_json("[]", formato="resumo")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError para payload invalido no pipeline")
