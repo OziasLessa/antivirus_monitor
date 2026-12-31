@@ -1491,3 +1491,14 @@ def test_obter_versao_cli_arquivo_lote():
     assert VERSAO_CLI_ARQUIVO_LOTE == "antivirus-batch-file/0.1.0"
     assert obter_versao_cli_arquivo_lote() == VERSAO_CLI_ARQUIVO_LOTE
     assert isinstance(obter_versao_cli_arquivo_lote(), str)
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_banner_cli_arquivo_lote():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_banner import formatar_banner_cli_arquivo_lote
+    banner = formatar_banner_cli_arquivo_lote()
+    assert banner == "alvo=antivirus_monitor versao=antivirus-batch-file/0.1.0"
+    assert isinstance(banner, str)
