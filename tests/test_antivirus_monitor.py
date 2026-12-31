@@ -1477,3 +1477,17 @@ def test_formatar_resumo_cli_arquivo_lote_saida_json_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_cli_summary")
+
+@pytest.mark.sem_warnings_inesperados
+def test_obter_versao_cli_arquivo_lote():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_version import (
+        VERSAO_CLI_ARQUIVO_LOTE,
+        obter_versao_cli_arquivo_lote,
+    )
+    assert VERSAO_CLI_ARQUIVO_LOTE == "antivirus-batch-file/0.1.0"
+    assert obter_versao_cli_arquivo_lote() == VERSAO_CLI_ARQUIVO_LOTE
+    assert isinstance(obter_versao_cli_arquivo_lote(), str)
