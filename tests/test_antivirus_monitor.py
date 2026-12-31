@@ -2746,3 +2746,54 @@ def test_main_lote_json_relatorio_cli_arquivo_lote_e_erros(tmp_path, capsys):
         pass
     else:
         raise AssertionError("Esperava ValueError")
+
+@pytest.mark.sem_warnings_inesperados
+def test_executar_script_lote_json_relatorio_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_json import serializar_saida_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_json_batch_script import executar_script_lote_json_relatorio_cli_arquivo_lote
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    json_ok = tmp_path / "diagnosticos" / "ok.json"
+    serializar_saida_relatorio_cli_arquivo_lote(saida_ok, json_ok)
+    proc_ok = executar_script_lote_json_relatorio_cli_arquivo_lote([str(json_ok)], cwd=ROOT)
+    assert proc_ok.returncode == 0
+    assert proc_ok.stdout == (
+        f"ok=True codigo=0 relatorio={saida_ok} linhas=4 cabecalho=True rodape=True valido=True\n"
+    )
+    rel_truncado = tmp_path / "truncado.txt"
+    rel_truncado.write_text("alvo=antivirus_monitor\nstatus=1\n", encoding="utf-8")
+    json_truncado = tmp_path / "diagnosticos" / "truncado.json"
+    serializar_saida_relatorio_cli_arquivo_lote(rel_truncado, json_truncado)
+    destino_lote = tmp_path / "resumos" / "lote.txt"
+    proc_misto = executar_script_lote_json_relatorio_cli_arquivo_lote([
+        str(json_ok),
+        str(json_truncado),
+        "--destino",
+        str(destino_lote),
+    ], cwd=ROOT)
+    assert proc_misto.returncode == 1
+    assert proc_misto.stdout == ""
+    assert destino_lote.read_text(encoding="utf-8") == (
+        f"ok=True codigo=0 relatorio={saida_ok} linhas=4 cabecalho=True rodape=True valido=True\n"
+        f"ok=False codigo=1 relatorio={rel_truncado} linhas=2 cabecalho=True rodape=False valido=False\n"
+    )
+    proc_vazio = executar_script_lote_json_relatorio_cli_arquivo_lote([], cwd=ROOT)
+    assert proc_vazio.returncode == 2
+    proc_ausente = executar_script_lote_json_relatorio_cli_arquivo_lote([str(tmp_path / "nao_existe.json")], cwd=ROOT)
+    assert proc_ausente.returncode != 0
