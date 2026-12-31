@@ -1571,3 +1571,15 @@ def test_formatar_cabecalho_cli_arquivo_lote_saida_json_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_cli_header")
+
+@pytest.mark.sem_warnings_inesperados
+def test_formatar_rodape_cli_arquivo_lote():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_footer import formatar_rodape_cli_arquivo_lote
+    assert formatar_rodape_cli_arquivo_lote(0) == "fim_execucao codigo=0"
+    assert formatar_rodape_cli_arquivo_lote(1) == "fim_execucao codigo=1"
+    assert formatar_rodape_cli_arquivo_lote(True) == "fim_execucao codigo=1"
+    assert isinstance(formatar_rodape_cli_arquivo_lote(0), str)
