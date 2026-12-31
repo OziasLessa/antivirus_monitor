@@ -189,3 +189,22 @@ def test_executar_cli_resumo_json_e_formato_invalido():
         pass
     else:
         raise AssertionError("Esperava ValueError para formato invalido na CLI")
+
+@pytest.mark.sem_warnings_inesperados
+def test_carregar_payload_json_valida_e_rejeita_payloads():
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.loader import carregar_payload_json
+    payload_ok = "{\"estado\": {\"alvo\": \"antivirus_monitor\"}, \"ocorrencias\": [{\"severidade\": \"info\"}]}"
+    estado, ocorrencias = carregar_payload_json(payload_ok)
+    assert estado["alvo"] == "antivirus_monitor"
+    assert len(ocorrencias) == 1
+    for invalido in ["[]", "{\"estado\": \"x\", \"ocorrencias\": []}", "{\"estado\": {}, \"ocorrencias\": [\"x\"]}"] :
+        try:
+            carregar_payload_json(invalido)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Esperava ValueError para payload invalido: {invalido}")
