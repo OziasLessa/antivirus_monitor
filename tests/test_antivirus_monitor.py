@@ -1653,3 +1653,70 @@ def test_formatar_quadro_cli_arquivo_lote_saida_json_e_erros(tmp_path):
         pass
     else:
         raise AssertionError("Esperava ValueError no batch_file_cli_report_frame")
+
+@pytest.mark.sem_warnings_inesperados
+def test_escrever_quadro_cli_arquivo_lote_e_erros(tmp_path):
+    import json
+    import sys
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from antivirus_monitor.batch_file_cli_report_writer import escrever_quadro_cli_arquivo_lote
+    vazio = tmp_path / "vazio.jsonl"
+    vazio.write_text("\n", encoding="utf-8")
+    saida_vazio = tmp_path / "relatorios" / "vazio.txt"
+    caminho_vazio = escrever_quadro_cli_arquivo_lote(saida_vazio, [str(vazio)])
+    assert caminho_vazio == saida_vazio
+    conteudo_vazio = saida_vazio.read_text(encoding="utf-8")
+    assert conteudo_vazio.startswith("alvo=antivirus_monitor versao=antivirus-batch-file/0.1.0\n")
+    assert conteudo_vazio.endswith("\nfim_execucao codigo=1\n")
+    payload_ok = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "info", "mensagem": "ok"}],
+    })
+    arq_ok = tmp_path / "ok.jsonl"
+    arq_ok.write_text(payload_ok + "\n", encoding="utf-8")
+    saida_ok = tmp_path / "relatorios" / "ok.txt"
+    escrever_quadro_cli_arquivo_lote(saida_ok, [str(arq_ok)])
+    conteudo_ok = saida_ok.read_text(encoding="utf-8")
+    assert "codigo=0 aprovado=True destino_json=nenhum" in conteudo_ok
+    assert conteudo_ok.endswith("\nfim_execucao codigo=0\n")
+    payload_critico = json.dumps({
+        "estado": {
+            "alvo": "antivirus_monitor",
+            "guarda_ativa": True,
+            "caminho_auditoria": r"C:\Users\ozias\auditorias\antivirus_monitor",
+        },
+        "ocorrencias": [{"severidade": "critico", "mensagem": "falha"}],
+    })
+    arq_critico = tmp_path / "critico.jsonl"
+    arq_critico.write_text(payload_ok + "\n" + payload_critico + "\n", encoding="utf-8")
+    saida_critico = tmp_path / "relatorios" / "critico.txt"
+    escrever_quadro_cli_arquivo_lote(saida_critico, [str(arq_critico)])
+    conteudo_critico = saida_critico.read_text(encoding="utf-8")
+    assert "codigo=1 aprovado=False" in conteudo_critico
+    assert conteudo_critico.endswith("\nfim_execucao codigo=1\n")
+    try:
+        escrever_quadro_cli_arquivo_lote(
+            tmp_path / "relatorios" / "inexistente.txt",
+            [str(tmp_path / "nao_existe.jsonl")],
+        )
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Esperava FileNotFoundError no batch_file_cli_report_writer")
+    arq_invalido = tmp_path / "invalido.jsonl"
+    arq_invalido.write_text("[]\n", encoding="utf-8")
+    try:
+        escrever_quadro_cli_arquivo_lote(
+            tmp_path / "relatorios" / "invalido.txt",
+            [str(arq_invalido)],
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Esperava ValueError no batch_file_cli_report_writer")
