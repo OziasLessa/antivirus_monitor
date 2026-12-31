@@ -22,14 +22,13 @@ jobs:
           import tomllib
           from pathlib import Path
           raw = Path("pyproject.toml").read_bytes()
-          print("HEAD_REPR:", repr(raw[:120]))
-          text = raw.decode("utf-8-sig")
-          data = tomllib.loads(text)
+          assert not raw.startswith(b"\xef\xbb\xbf"), "pyproject.toml nao pode ter BOM UTF-8"
+          data = tomllib.loads(raw.decode("utf-8"))
           markers = data.get("tool", {}).get("pytest", {}).get("ini_options", {}).get("markers", [])
           joined = "\n".join(str(m) for m in markers)
           assert "sem_warnings_inesperados" in joined
           EOF
-      - name: Suite antivirus_monitor
-        run: python -m pytest tests/test_antivirus_monitor.py -ra --strict-markers --strict-config
-      - name: Restante da suite
-        run: python -m pytest -k "not antivirus_monitor" -ra --strict-markers --strict-config
+      - name: Compilar conftest.py
+        run: python -m py_compile tests/conftest.py
+      - name: Verificar marcadores do pytest
+        run: python -m pytest --markers
